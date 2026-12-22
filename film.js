@@ -7,10 +7,11 @@
   const { clamp, lerp, ease } = U;
   const { clock, ev, david: DV } = S;
   const W = G.W, H = G.H;
+  const WIDE = W / H > 1.2;
   const K = Math.min(W, H) / 1080;
   const GROUND = Math.round((H * 800) / 1080);
   const INK = G.C.ink;
-  const SCALE = 1.2;
+  const SCALE = WIDE ? 1.2 : 0.84;
 
   // 'camp' = aldeia, poço e tenda | 'palace' = pátio do palácio real
   const SCENE = 'camp';
@@ -24,20 +25,24 @@
     const bobA = listening && !peaceful ? 6 * Math.abs(Math.sin(Math.PI * clock.phase(t))) : 0;
     const bobB = listening && !peaceful ? 5 * Math.abs(Math.sin(Math.PI * (clock.phase(t) + 0.5))) : 0;
 
-    // afastadas da harpa (0.46) e antes da tenda/barris
+    // no 16:9 e no 9:16 ficam entre a harpa de Davi e a tenda/barris
+    const pBrown = WIDE ? { x: 0.61, dy: 8, sc: 0.78 } : { x: 0.54, dy: 8, sc: 0.56 };
+    const pGray  = WIDE ? { x: 0.65, dy: 26, sc: 0.74 } : { x: 0.59, dy: 24, sc: 0.52 };
+    const pLamb  = WIDE ? { x: 0.57, dy: 44, sc: 1.05 } : { x: 0.49, dy: 40, sc: 0.76 };
+
     CAST.sheep(ctx, {
-      x: W * 0.61, y: GROUND + 8 * K, scale: 0.78 * K, flip: -1,
+      x: W * pBrown.x, y: GROUND + pBrown.dy * K, scale: pBrown.sc * K, flip: -1,
       fur: '#B89572', faceColor: '#594233', shade: 'rgba(55, 36, 22, 0.28)',
       resting: peaceful, blink: !peaceful && (t % 4.1) > 3.96, hop: bobB,
     });
     CAST.sheep(ctx, {
-      x: W * 0.65, y: GROUND + 26 * K, scale: 0.74 * K, flip: -1,
+      x: W * pGray.x, y: GROUND + pGray.dy * K, scale: pGray.sc * K, flip: -1,
       fur: '#DCDAD3', faceColor: '#413B38',
       resting: peaceful, blink: !peaceful && (t % 3.3) > 3.16, hop: bobA * 0.7,
     });
-    const lambX = W * 0.57, lambY = GROUND + 44 * K;
+    const lambX = W * pLamb.x, lambY = GROUND + pLamb.dy * K;
     CAST.sheep(ctx, {
-      x: lambX, y: lambY, scale: 1.05 * K, flip: -1,
+      x: lambX, y: lambY, scale: pLamb.sc * K, flip: -1,
       fur: '#FAF8F2', faceColor: '#433833',
       resting: peaceful, blink: !peaceful && (t % 3.8) > 3.66, hop: bobA,
     });
@@ -45,8 +50,8 @@
     if (t >= ev.chord) {
       const dt = (t - ev.chord) % 2.4;
       const u = clamp(dt / 2.2);
-      CAST.emote(ctx, 'heart', lambX - 24 * K, lambY - (112 + u * 55) * K, {
-        size: (0.85 + 0.25 * Math.sin(u * Math.PI)) * K,
+      CAST.emote(ctx, 'heart', lambX - 24 * pLamb.sc * K, lambY - (107 * pLamb.sc + u * 55) * K, {
+        size: (0.85 + 0.25 * Math.sin(u * Math.PI)) * (WIDE ? 1 : 0.85) * K,
         alpha: Math.sin(u * Math.PI),
         rot: Math.sin(t * 4) * 0.14,
       });
@@ -54,8 +59,9 @@
   }
 
   function davidX(t) {
-    const k = clamp((t - ev.walk) / (ev.arrive - ev.walk));
-    return lerp(W * DV.startX, W * DV.endX, ease.inOutCubic(k));
+    const k = clamp((t - ev.walk) / Math.max(0.01, ev.arrive - ev.walk));
+    const endX = WIDE ? DV.endX : Math.min(DV.endX, 0.35);
+    return lerp(W * DV.startX, W * endX, ease.inOutCubic(k));
   }
 
   // pulso curto e marcado para o verify medir o quadro exato do acorde
@@ -103,7 +109,7 @@
       const nx = x + (60 + Math.sin(u * 5 + i) * 26 + i * 6) * K * SCALE;
       const ny = GROUND + 36 * K - (165 + u * 180) * K * SCALE;
       CAST.emote(ctx, i % 2 === 0 ? 'note' : 'notes', nx, ny, {
-        size: (1.05 + 0.35 * u) * K,
+        size: (1.05 + 0.35 * u) * (WIDE ? 1 : 0.85) * K,
         alpha: 1 - u,
         rot: Math.sin(u * 6 + i) * 0.16,
       });
@@ -119,12 +125,17 @@
     ctx.restore();
   }
 
+  // acompanha automaticamente a duração entre ev.arrive e ev.title
   function birds(ctx, t) {
-    if (t < 5.0 || t > 10.6) return;
+    const start = ev.arrive;
+    const end = ev.title;
+    const span = Math.max(1.5, end - start);
+    if (t < start || t > end) return;
     for (let i = 0; i < 3; i++) {
-      const u = (t - 5.0 - i * 0.4) / 5.4;
+      const u = (t - start - i * 0.4) / span;
       if (u < 0 || u > 1) continue;
-      const x = lerp(-80, W * 0.65, u) + i * 60, y = H * (0.2 + i * 0.05) - Math.sin(u * 3) * 20;
+      const x = lerp(-80, W * 0.72, u) + i * 60 * K;
+      const y = H * ((WIDE ? 0.20 : 0.24) + i * 0.04) - Math.sin(u * 3) * 20 * K;
       const flap = Math.sin(t * 14 + i) * 0.5 + 0.5;
       G.line(ctx, [[x - 34 * K, y - flap * 14 * K], [x, y], [x + 34 * K, y - flap * 14 * K]], { color: INK, lw: 5 * K, seed: 90 + i, amp: 0.3, step: 6 });
     }
@@ -133,13 +144,15 @@
   function title(ctx, t) {
     if (t < ev.title) return;
     const a = ease.inOutQuad(clamp((t - ev.title) / 0.8));
-    G.text(ctx, 'Uma canção de paz', W / 2, S.SAFE.y + 120 * K, { size: 150 * K, fam: 'Caveat', weight: 700, color: INK, align: 'center', alpha: a });
+    G.text(ctx, 'Uma canção de paz', W / 2, S.SAFE.y + (WIDE ? 120 : 140) * K, {
+      size: (WIDE ? 150 : 108) * K, fam: 'Caveat', weight: 700, color: INK, align: 'center', alpha: a,
+    });
   }
 
   Studio.film({
     async init() {
       const VO = await Studio.loadJSON('out/voice.json');
-      SUBS = Subs.fromVoice(VO, { maxWords: 6 });
+      SUBS = Subs.fromVoice(VO, { maxWords: WIDE ? 6 : 4 });
     },
     draw(ctx, t) {
       if (t < 0.25) return;
@@ -157,7 +170,7 @@
       david(ctx, t);
       chordGlow(ctx, t);
       title(ctx, t);
-      Subs.draw(ctx, t, SUBS, { style: 'box', size: 54 });
+      Subs.draw(ctx, t, SUBS, { style: 'box', size: WIDE ? 54 : 46 });
     },
     fadeOut: 0.6,
     post: { paper: 0.3, vignette: 0.22, grain: 0.04 },
