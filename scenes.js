@@ -213,12 +213,15 @@
     ctx.scale(s, s);
 
     // tronco curvo segmentado
-    ctx.beginPath();
-    ctx.moveTo(-16, 0);
-    ctx.quadraticCurveTo(bend * 0.2 - 12, -h * 0.55, topX - 9, topY);
-    ctx.lineTo(topX + 9, topY);
-    ctx.quadraticCurveTo(bend * 0.2 + 16, -h * 0.55, 18, 0);
-    ctx.closePath();
+    const trunkPath = () => {
+      ctx.beginPath();
+      ctx.moveTo(-16, 0);
+      ctx.quadraticCurveTo(bend * 0.2 - 12, -h * 0.55, topX - 9, topY);
+      ctx.lineTo(topX + 9, topY);
+      ctx.quadraticCurveTo(bend * 0.2 + 16, -h * 0.55, 18, 0);
+      ctx.closePath();
+    };
+    trunkPath();
     ctx.fillStyle = '#9D6633';
     ctx.fill();
     ctx.save();
@@ -239,12 +242,7 @@
     ctx.restore();
     ctx.lineWidth = 4;
     ctx.strokeStyle = INK;
-    ctx.beginPath();
-    ctx.moveTo(-16, 0);
-    ctx.quadraticCurveTo(bend * 0.2 - 12, -h * 0.55, topX - 9, topY);
-    ctx.lineTo(topX + 9, topY);
-    ctx.quadraticCurveTo(bend * 0.2 + 16, -h * 0.55, 18, 0);
-    ctx.closePath();
+    trunkPath();
     ctx.stroke();
 
     // folhas (frondes)
@@ -324,12 +322,15 @@
     // abertura escura interna e parede cilíndrica do poço
     ellipse(ctx, 0, -124, 118, 28, '#293740', 4.5);
 
-    ctx.beginPath();
-    ctx.moveTo(-124, -124);
-    ctx.lineTo(-124, -22);
-    ctx.quadraticCurveTo(0, 34, 124, -22);
-    ctx.lineTo(124, -124);
-    ctx.closePath();
+    const wallPath = () => {
+      ctx.beginPath();
+      ctx.moveTo(-124, -124);
+      ctx.lineTo(-124, -22);
+      ctx.quadraticCurveTo(0, 34, 124, -22);
+      ctx.lineTo(124, -124);
+      ctx.closePath();
+    };
+    wallPath();
     const wg = ctx.createLinearGradient(-124, 0, 124, 0);
     wg.addColorStop(0, '#9E968A');
     wg.addColorStop(0.32, '#CFC8BA');
@@ -362,6 +363,7 @@
 
     ctx.lineWidth = 4.6;
     ctx.strokeStyle = INK;
+    wallPath();
     ctx.stroke();
 
     // borda superior espessa de pedra
@@ -494,6 +496,7 @@
       ctx.beginPath(); ctx.moveTo(cx, -64); ctx.lineTo(cx, 12); ctx.stroke();
     }
     ctx.restore();
+    poly(ctx, [[-44, -64], [44, -64], [34, 8], [-34, 8]], null, 4);
     ellipse(ctx, 0, -64, 44, 9, '#B27A37', 3.8);
     ctx.restore();
 
@@ -592,9 +595,10 @@
     // 1. céu
     sky(ctx, W, H, groundY, { daylight });
 
-    // 2. sol (sobe do horizonte se sunRise < 1)
+    // 2. sol (sobe do horizonte se sunRise < 1; no 9:16 fica um pouco mais baixo para liberar o título)
+    const wide = W / H > 1.2;
     const sx = W * 0.64;
-    const sy = lerp(groundY - 40 * K, H * 0.145, rise);
+    const sy = lerp(groundY - 40 * K, wide ? H * 0.145 : H * 0.30, rise);
     sun(ctx, sx, sy, 68 * K, t, { daylight });
 
     // 3. nuvens suaves passando no céu
@@ -712,7 +716,7 @@
     ctx.lineWidth = 4.6 * K;
     ctx.strokeStyle = INK;
     ctx.stroke();
-    bush(ctx, 130 * K, 60 * K, 2.2 * K, {
+    bush(ctx, 130 * K, groundY - 740 * K, 2.2 * K, {
       dark: '#2A632F', mid: '#4E9938', hi: '#78BF46', lw: 5,
       puffs: [[-105, -20, 56], [-45, -10, 62], [24, 18, 56], [85, -12, 52], [-12, -55, 62], [60, -52, 46]],
     });
@@ -727,9 +731,9 @@
     // 10. folhagem e pedras de primeiro plano nos cantos inferiores
     if (showFg) {
       bush(ctx, 40 * K, H - 10 * K, 1.35 * K, { lw: 4.6 });
-      ellipse(ctx, 16 * K, groundY + 110 * K, 78 * K, 52 * K, '#9A9288', 4.2);
+      ellipse(ctx, 16 * K, H - 170 * K, 78 * K, 52 * K, '#9A9288', 4.2);
       bush(ctx, W - 40 * K, H - 10 * K, 1.35 * K, { lw: 4.6, flip: -1 });
-      ellipse(ctx, W - 125 * K, groundY + 115 * K, 64 * K, 42 * K, '#A69F93', 4.2);
+      ellipse(ctx, W - 125 * K, H - 165 * K, 64 * K, 42 * K, '#A69F93', 4.2);
     }
   }
 
@@ -762,7 +766,7 @@
     // 2. prédios de fundo acima da muralha
     const gx = W * 0.47;
     const wallTop = groundY - 255 * K;
-    [[ -80, -80, 62, 100], [-14, -104, 58, 124], [48, -74, 72, 92], [116, -64, 58, 84]].forEach(([dx, dy, bw, bh]) => {
+    [[-80, -80, 62, 100], [-14, -104, 58, 124], [48, -74, 72, 92], [116, -64, 58, 84]].forEach(([dx, dy, bw, bh]) => {
       rrect(ctx, gx + dx * K, wallTop + dy * K, bw * K, bh * K, 2, '#F4DFB8', 3.2 * K);
     });
 
@@ -797,12 +801,15 @@
     ctx.fillStyle = '#D9AF79'; ctx.fill();
     ctx.lineWidth = 4 * K; ctx.strokeStyle = INK; ctx.stroke();
 
-    ctx.beginPath();
-    ctx.moveTo(gx - gw / 2, groundY);
-    ctx.lineTo(gx - gw / 2, groundY - gh * 0.56);
-    ctx.arc(gx, groundY - gh * 0.56, gw / 2, Math.PI, 0, false);
-    ctx.lineTo(gx + gw / 2, groundY);
-    ctx.closePath();
+    const gatePath = () => {
+      ctx.beginPath();
+      ctx.moveTo(gx - gw / 2, groundY);
+      ctx.lineTo(gx - gw / 2, groundY - gh * 0.56);
+      ctx.arc(gx, groundY - gh * 0.56, gw / 2, Math.PI, 0, false);
+      ctx.lineTo(gx + gw / 2, groundY);
+      ctx.closePath();
+    };
+    gatePath();
     ctx.fillStyle = '#754422'; ctx.fill();
     ctx.save(); ctx.clip();
     ctx.strokeStyle = '#381D0D'; ctx.lineWidth = 3.2 * K;
@@ -811,7 +818,9 @@
     }
     ctx.beginPath(); ctx.moveTo(gx, groundY - gh); ctx.lineTo(gx, groundY); ctx.stroke();
     ctx.restore();
-    ctx.lineWidth = 4 * K; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.lineWidth = 4 * K; ctx.strokeStyle = INK;
+    gatePath();
+    ctx.stroke();
     ellipse(ctx, gx - 14 * K, groundY - 68 * K, 5 * K, 5 * K, '#2B1A10', 2);
     ellipse(ctx, gx + 14 * K, groundY - 68 * K, 5 * K, 5 * K, '#2B1A10', 2);
     ctx.restore();
@@ -847,6 +856,9 @@
     rrect(ctx, gx - 420 * K, groundY - 56 * K, 220 * K, 58 * K, 2, '#E6BF89', 3.6 * K);
     rrect(ctx, gx + 150 * K, groundY - 56 * K, 180 * K, 58 * K, 2, '#E6BF89', 3.6 * K);
 
+    // helper para manter alas do palácio proporcionais ao chão tanto em 16:9 quanto em 9:16
+    const gy = (v) => groundY - (800 - v) * K;
+
     // 5. ala esquerda: pórtico de colunas com estandartes vermelhos e vasos
     ctx.save();
     // degraus
@@ -855,17 +867,17 @@
       poly(ctx, [[-20, sy], [(530 - i * 26) * K, sy], [(500 - i * 26) * K, sy + 28 * K], [-20, sy + 28 * K]], i === 0 ? '#E8C592' : '#F3D6A4', 3.6 * K);
     }
     // fundo escuro sombreado do pórtico
-    poly(ctx, [[-20, 120 * K], [420 * K, 220 * K], [420 * K, groundY - 28 * K], [-20, groundY - 28 * K]], '#6E4C35', 3.6 * K);
+    poly(ctx, [[-20, gy(120)], [420 * K, gy(220)], [420 * K, groundY - 28 * K], [-20, groundY - 28 * K]], '#6E4C35', 3.6 * K);
     // colunas
-    drawColumn(ctx, 90 * K, 150 * K, groundY - 28 * K, 56 * K);
-    drawColumn(ctx, 285 * K, 200 * K, groundY - 28 * K, 48 * K);
-    drawColumn(ctx, 438 * K, 236 * K, groundY - 28 * K, 40 * K);
+    drawColumn(ctx, 90 * K, gy(150), groundY - 28 * K, 56 * K);
+    drawColumn(ctx, 285 * K, gy(200), groundY - 28 * K, 48 * K);
+    drawColumn(ctx, 438 * K, gy(236), groundY - 28 * K, 40 * K);
     // cobertura / entablamento
-    poly(ctx, [[-20, 50 * K], [472 * K, 198 * K], [472 * K, 240 * K], [-20, 152 * K]], '#F0C87D', 4 * K);
-    poly(ctx, [[-20, 22 * K], [488 * K, 182 * K], [472 * K, 206 * K], [-20, 68 * K]], '#D9A04C', 4 * K);
+    poly(ctx, [[-20, gy(50)], [472 * K, gy(198)], [472 * K, gy(240)], [-20, gy(152)]], '#F0C87D', 4 * K);
+    poly(ctx, [[-20, gy(22)], [488 * K, gy(182)], [472 * K, gy(206)], [-20, gy(68)]], '#D9A04C', 4 * K);
     // estandartes vermelhos reais entre colunas
-    banner(ctx, 185 * K, 184 * K, 84 * K, 210 * K, t);
-    banner(ctx, 360 * K, 228 * K, 72 * K, 180 * K, t);
+    banner(ctx, 185 * K, gy(184), 84 * K, 210 * K, t);
+    banner(ctx, 360 * K, gy(228), 72 * K, 180 * K, t);
     // vasos dourados
     potPlant(ctx, 310 * K, groundY - 12 * K, 0.56 * K);
     potPlant(ctx, 398 * K, groundY - 4 * K, 0.68 * K);
@@ -877,22 +889,22 @@
     const rx = W - 620 * K;
     const baseY = groundY - 110 * K;
     // fachada e ameias
-    rrect(ctx, rx, 95 * K, W - rx + 40, baseY - 95 * K, 2, '#EFC992', 4 * K);
+    rrect(ctx, rx, gy(95), W - rx + 40, baseY - gy(95), 2, '#EFC992', 4 * K);
     for (let ax = rx + 12 * K; ax < W; ax += 54 * K) {
-      rrect(ctx, ax, 66 * K, 30 * K, 32 * K, 2, '#F4D49F', 3.4 * K);
+      rrect(ctx, ax, gy(66), 30 * K, 32 * K, 2, '#F4D49F', 3.4 * K);
     }
     // portal escuro
-    rrect(ctx, W - 260 * K, 260 * K, 128 * K, baseY - 260 * K, 4, '#4B6378', 4 * K);
+    rrect(ctx, W - 260 * K, gy(260), 128 * K, baseY - gy(260), 4, '#4B6378', 4 * K);
     // colunas da ala direita
-    drawColumn(ctx, W - 465 * K, 210 * K, baseY, 44 * K);
-    drawColumn(ctx, W - 340 * K, 200 * K, baseY, 48 * K);
-    drawColumn(ctx, W - 180 * K, 190 * K, baseY, 50 * K);
-    drawColumn(ctx, W - 48 * K, 182 * K, baseY, 52 * K);
+    drawColumn(ctx, W - 465 * K, gy(210), baseY, 44 * K);
+    drawColumn(ctx, W - 340 * K, gy(200), baseY, 48 * K);
+    drawColumn(ctx, W - 180 * K, gy(190), baseY, 50 * K);
+    drawColumn(ctx, W - 48 * K, gy(182), baseY, 52 * K);
     // entablamento superior
-    poly(ctx, [[rx - 20 * K, 150 * K], [W + 20, 124 * K], [W + 20, 196 * K], [rx - 20 * K, 216 * K]], '#F0C87D', 4 * K);
+    poly(ctx, [[rx - 20 * K, gy(150)], [W + 20, gy(124)], [W + 20, gy(196)], [rx - 20 * K, gy(216)]], '#F0C87D', 4 * K);
     // estandartes vermelhos reais
-    banner(ctx, W - 535 * K, 240 * K, 72 * K, 180 * K, t);
-    banner(ctx, W - 102 * K, 224 * K, 84 * K, 210 * K, t);
+    banner(ctx, W - 535 * K, gy(240), 72 * K, 180 * K, t);
+    banner(ctx, W - 102 * K, gy(224), 84 * K, 210 * K, t);
 
     // 4 degraus largos em direção ao pátio
     const stTopL = W - 430 * K, stTopR = W - 110 * K;
