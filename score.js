@@ -7,8 +7,8 @@
   const { m, makeClock, placeBar, makeChords } = MU;
 
   const FPS = 30;
-  // '16:9' por padrão. Troque por '9:16' para Reels/Shorts: o filme se reorganiza sozinho.
-  const FORMAT = U.pickFormat('16:9');
+  // Formato vertical para Reels/Shorts/TikTok. Troque por '16:9' se quiser voltar a horizontal.
+  const FORMAT = U.pickFormat('9:16');
   const [W, H] = U.formatSize(FORMAT);
   const SAFE = U.safeArea(W, H);
   const WIDE = W / H > 1.2;
@@ -16,52 +16,75 @@
   // 96 BPM: 1 batida = 0.625 s, 1 compasso = 2.5 s. Sem defasagem: o compasso 0 começa em t = 0.
   const clock = makeClock({ bpm: 96, offset: 0 });
   const { T, BEAT } = clock;
-  const DURATION = 13;
 
-  // ---------- seções (em segundos) ----------
+  // Duração total do vídeo em segundos (basta alterar este número: ex. 13, 15, 20, 30, 45, 60).
+  const DURATION = 20;
+
+  const round2 = (v) => Number(v.toFixed(2));
+  const BAR_SEC = BEAT * 4;
+  const BARS = Math.max(1, Math.ceil(DURATION / BAR_SEC));
+
+  // ---------- seções (calculadas automaticamente a partir de DURATION) ----------
+  const fimDur = Math.min(2.2, DURATION * 0.14);
+  const pazDur = Math.min(2.0, DURATION * 0.13);
+  const titleT = round2(DURATION - fimDur);
+  const peaceT = round2(titleT - pazDur);
+  const walkT = round2(Math.min(0.8, DURATION * 0.06));
+  const arriveT = round2(Math.min(5.0, Math.max(walkT + 1.5, DURATION * 0.28)));
+  const chordT = round2(Math.max(arriveT + 1.5, peaceT - 0.8));
+
   const S = {
-    amanhecer: [0, 2.5],
-    chegada: [0.8, 5.0],
-    harpa: [5.0, 9.0],
-    paz: [9.8, 11.4],
-    fim: [11.4, DURATION],
+    amanhecer: [0, round2(Math.min(2.5, DURATION * 0.2))],
+    chegada: [walkT, arriveT],
+    harpa: [arriveT, chordT],
+    paz: [peaceT, titleT],
+    fim: [titleT, DURATION],
   };
 
-  // ---------- harmonia: um acorde por compasso ----------
-  const { chords, chordAt } = makeChords(clock, {
-    F: { notes: ['A3', 'C4', 'F4'], bass: 'F2' },
-    C: { notes: ['G3', 'C4', 'E4'], bass: 'C2' },
+  // ---------- harmonia: cobre toda a duração e resolve em F a partir do acorde brilhante ----------
+  const CHORD_DEFS = {
+    F:  { notes: ['A3', 'C4', 'F4'], bass: 'F2' },
+    C:  { notes: ['G3', 'C4', 'E4'], bass: 'C2' },
     Dm: { notes: ['A3', 'D4', 'F4'], bass: 'D2' },
     Bb: { notes: ['Bb3', 'D4', 'F4'], bass: 'Bb1' },
-  }, [
-    [0, 0, 4, 'F'], [1, 0, 4, 'C'], [2, 0, 4, 'Dm'], [3, 0, 4, 'Bb'], [4, 0, 4, 'F'], [5, 0, 4, 'C'],
-  ]);
+  };
+  const PROG = ['F', 'C', 'Dm', 'Bb'];
+  const chordBar = Math.floor(chordT / BAR_SEC);
+  const barNames = Array.from({ length: BARS }, (_, b) => (b >= chordBar ? 'F' : PROG[b % PROG.length]));
+  const { chords, chordAt } = makeChords(
+    clock,
+    CHORD_DEFS,
+    barNames.map((name, b) => [b, 0, 4, name]),
+  );
 
   // ---------- a melodia da harpa (grade de colcheias: [nota, início, duração]) ----------
   const TUNE = {
-    0: [['F4', 0, 2], ['A4', 2, 2], ['C5', 4, 2], ['A4', 6, 2]],
-    1: [['G4', 0, 2], ['C5', 2, 2], ['E5', 4, 2], ['C5', 6, 2]],
-    2: [['A4', 0, 2], ['D5', 2, 1], ['F5', 3, 1], ['E5', 4, 2], ['D5', 6, 2]],
-    3: [['D5', 0, 2], ['F5', 2, 2], ['D5', 4, 2], ['C5', 6, 2]],
-    4: [['A4', 0, 4], ['C5', 4, 2], ['F5', 6, 2]],
-    5: [['E5', 0, 8]],
+    F:  [['F4', 0, 2], ['A4', 2, 2], ['C5', 4, 2], ['A4', 6, 2]],
+    C:  [['G4', 0, 2], ['C5', 2, 2], ['E5', 4, 2], ['C5', 6, 2]],
+    Dm: [['A4', 0, 2], ['D5', 2, 1], ['F5', 3, 1], ['E5', 4, 2], ['D5', 6, 2]],
+    Bb: [['D5', 0, 2], ['F5', 2, 2], ['D5', 4, 2], ['C5', 6, 2]],
   };
-  const harp = [
-    ...placeBar(clock, TUNE[0], 0),
-    ...placeBar(clock, TUNE[1], 1),
-    ...placeBar(clock, TUNE[2], 2),
-    ...placeBar(clock, TUNE[3], 3),
-    ...placeBar(clock, TUNE[4], 4),
-    ...placeBar(clock, TUNE[5], 5),
-  ];
+  const harp = [];
+  for (let b = 0; b < BARS; b++) {
+    const name = barNames[b];
+    const pat = b === chordBar - 1 && name === 'F'
+      ? [['A4', 0, 4], ['C5', 4, 2], ['F5', 6, 2]]
+      : b >= chordBar
+        ? [['F5', 0, 8]]
+        : TUNE[name];
+    harp.push(...placeBar(clock, pat, b));
+  }
 
   // ---------- Davi: onde ele caminha, para e toca a harpa ----------
+  const notes = [];
+  for (let t = S.harpa[0] + 0.3; t <= chordT + 0.25; t += 0.65) {
+    notes.push(round2(t));
+  }
   const david = {
     startX: -0.18, // fora da tela, à esquerda (fração da largura)
-    endX: 0.46,    // para no meio do quadro
+    endX: WIDE ? 0.46 : 0.35, // no 9:16 para mais à esquerda para caber com o rebanho
     play: S.harpa[0], // começa a dedilhar a harpa quando para
-    // instantes das notas que sobem da harpa no ar
-    notes: [5.3, 5.95, 6.6, 7.25, 7.9, 8.5, 9.0, 9.2],
+    notes, // instantes das notas que sobem da harpa no ar
   };
 
   // ---------- momentos nomeados ----------
@@ -70,12 +93,12 @@
     sun: 0,
     walk: S.chegada[0],
     arrive: S.chegada[1],
-    chord: 9.0, // acorde/glissando brilhante da harpa
+    chord: chordT, // acorde/glissando brilhante da harpa
     peace: S.paz[0],
     title: S.fim[0],
     end: DURATION,
   };
- const markers = {
+  const markers = {
     arrive: ev.arrive,
     chord: ev.chord,
     title: ev.title,

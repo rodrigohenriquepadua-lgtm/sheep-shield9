@@ -15,11 +15,15 @@ const harpArp = bus(), bass = bus(), shk = bus(), melody = bus(), pad = bus(), b
 const rng = U.mulberry32(11);
 const OUT = path.join(__dirname, 'out');
 
-// breve respiro musical antes do acorde final para destacar a entrada em ev.chord
-const breath = ev.chord - 0.45;
+const BAR_SEC = BEAT * 4;
+const totalBars = Math.ceil(DURATION / BAR_SEC);
+const arriveBars = Math.ceil(ev.arrive / BAR_SEC);
 
-// ---------- harpa (arpejos): dedilhado em colcheias durante a caminhada e o solo ----------
-clock.eachStep(0, 4, 8, (t, b, s) => {
+// breve respiro musical antes do acorde brilhante (alinhado com film.js em ev.chord - 0.6)
+const breath = Math.max(ev.arrive + 0.5, ev.chord - 0.6);
+
+// ---------- harpa (arpejos): dedilhado em colcheias durante toda a caminhada e solo ----------
+clock.eachStep(0, totalBars, 8, (t, b, s) => {
   if (t >= breath) return;
   const c = sc.chordAt(t);
   if (!c) return;
@@ -31,7 +35,7 @@ clock.eachStep(0, 4, 8, (t, b, s) => {
 });
 
 // ---------- baixo: a nota da raiz nas batidas 1 e 3 até o respiro ----------
-clock.eachStep(0, 4, 4, (t, b, s) => {
+clock.eachStep(0, totalBars, 4, (t, b, s) => {
   if (t >= breath) return;
   const c = sc.chordAt(t);
   if (!c) return;
@@ -40,7 +44,7 @@ clock.eachStep(0, 4, 4, (t, b, s) => {
 
 // ---------- chocalho leve: marca os passos de Davi até ele parar ----------
 const SH = [I.shaker(1, 15), I.shaker(1, 16)];
-clock.eachStep(0, 2, 8, (t, b, s) => {
+clock.eachStep(0, arriveBars, 8, (t, b, s) => {
   if (t >= ev.arrive) return;
   shk.addMono(SH[s % 2], t, 0.10, s % 2 ? 0.35 : -0.35);
 });
@@ -58,14 +62,19 @@ for (const c of sc.chords) {
   const t0 = c.t0;
   if (t0 >= sc.ev.end) continue;
   const t1 = Math.min(c.t1, DURATION);
+  if (t1 - t0 <= 0.05) continue;
   for (const n of c.notes) {
     const { L, R } = I.padNote(n, t1 - t0, { cutoff: 1100, attack: 0.5, release: 1.2 });
     pad.addStereo(L, R, t0, 0.06);
   }
 }
 
-// ---------- pássaros: pios suaves acompanhando a harpa ----------
-const chirps = [5.4, 6.2, 7.1, 8.0, 10.1];
+// ---------- pássaros: pios suaves acompanhando os passarinhos em film.js ----------
+const chirps = [];
+for (let t = ev.arrive + 0.4; t < ev.title - 0.5; t += 1.45) {
+  if (Math.abs(t - ev.chord) > 0.55) chirps.push(Number(t.toFixed(2)));
+}
+if (ev.peace + 0.3 < DURATION - 1.2) chirps.push(Number((ev.peace + 0.3).toFixed(2)));
 chirps.forEach((t) => {
   const f = 2600 + rng() * 900;
   birds.addMono(I.bell(f, 0.07, 1.6, 2.1), t, 0.06, (rng() - 0.5) * 1.2);
@@ -108,7 +117,7 @@ const stems = { harpArp, bass, shk, melody, pad, birds, fx, voice: vo.bus, verb:
 const GAIN = { harpArp: 1.0, bass: 0.65, shk: 0.7, melody: 1.15, pad: 1.8, birds: 0.9, fx: 1.15, voice: 1.2, verb: 1.0 };
 const mix = MIX.mixdown(stems, GAIN, { stemDir: process.env.STEMS ? OUT : null });
 MIX.highpass(mix, 30);
-MIX.fadeOut(mix, DURATION - 1.6, DURATION);
+MIX.fadeOut(mix, Math.max(0, DURATION - 1.6), DURATION);
 const M = MIX.master(mix, 0.8, undefined, { lufs: process.env.LUFS ? parseFloat(process.env.LUFS) : -16 });
 MIX.writeWav(path.join(OUT, 'music.wav'), mix);
 console.log(`out/music.wav (${DURATION.toFixed(2)}s, ${M.lufs !== undefined ? M.lufs.toFixed(1) + ' LUFS' : ''}, ${vo.lines ? vo.lines.length : '?'} fala(s))`);
